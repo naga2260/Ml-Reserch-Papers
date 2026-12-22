@@ -706,3 +706,47 @@ EOF
 6. Train and evaluate on MNIST.
 7. Record final accuracy, loss curves, runtime, and deviations from
    the original paper.
+
+## MAP Loss: Full-Network Gradient Validation
+
+Implemented the discriminative MAP objective from LeCun et al. (1998),
+including the rubbish-class penalty term.
+
+### Tests completed
+
+- Tested the MAP loss independently using numerical finite differences.
+- Verified gradients for all 10 digit-class distances.
+- Integrated MAP loss with the complete LeNet-5 forward and backward passes.
+- Used float64 and central finite differences (`epsilon=1e-5`).
+- Constructed prototypes near the F6 output so digit classes compete
+  meaningfully with the rubbish-class term.
+
+### Full-network gradient check
+
+| Layer | Result |
+|---|---|
+| C1 | PASSED |
+| S2 | PASSED |
+| C3 | PASSED |
+| S4 | PASSED |
+| C5 | PASSED |
+| F6 | PASSED |
+
+Initial MAP loss: 0.2784602842
+
+Maximum absolute gradient difference among selected parameters:
+approximately 1.35e-9.
+
+### Current limitations
+
+- The rubbish-class parameter `j=5.0` is provisional.
+- Prototype construction is currently for gradient testing, not final
+  training.
+- RBF prototypes are still fixed; prototype-learning behaviour has not
+  yet been implemented.
+
+### Next step
+
+Investigate the original paper's RBF prototype initialization,
+prototype learning, and training procedure before implementing
+the training loop.

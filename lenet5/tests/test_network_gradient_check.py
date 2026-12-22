@@ -1,9 +1,8 @@
-
 import numpy as np
 
 from initialization import initialize_lenet
 from network import lenet_forward, lenet_backward
-from losses import rbf_bootstrap_loss
+from losses import rbf_map_loss
 
 
 EPSILON = 1e-5
@@ -33,8 +32,19 @@ def cast_params(params, dtype):
 
 
 def calculate_loss(image, params, prototypes, label):
-    distances, _ = lenet_forward(image, params, prototypes)
-    loss, _ = rbf_bootstrap_loss(distances, label)
+
+    distances, _ = lenet_forward(
+        image,
+        params,
+        prototypes,
+    )
+
+    loss, _ = rbf_map_loss(
+        distances,
+        label,
+        j=5.0,
+    )
+
     return loss
 
 
@@ -119,17 +129,39 @@ def test_network_gradient_check():
         np.float64,
     )
 
-    prototypes = rng.normal(
-        0.0,
-        0.1,
-        size=(10, 84),
-    ).astype(np.float64)
-
     image = rng.random(
         (32, 32),
     ).astype(np.float64)
 
     label = 3
+
+    # First obtain F6 activations independently of prototypes.
+    dummy_prototypes = np.zeros(
+        (10, 84),
+        dtype=np.float64,
+    )
+
+    _, initial_cache = lenet_forward(
+        image,
+        params,
+        dummy_prototypes,
+    )
+
+    f6_output = initial_cache["f6"].copy()
+
+    # Create nearby prototypes to exercise the competitive
+    # contribution of the MAP loss.
+    prototypes = np.stack([
+        f6_output + rng.normal(
+            0.0,
+            0.2,
+            size=84,
+        )
+        for _ in range(10)
+    ]).astype(np.float64)
+
+    # Make the correct-class prototype particularly close.
+    prototypes[label] = f6_output.copy()
 
     # Verify inputs and parameters use float64.
     assert image.dtype == np.float64
@@ -152,9 +184,10 @@ def test_network_gradient_check():
         prototypes,
     )
 
-    loss, d_distances = rbf_bootstrap_loss(
+    loss, d_distances = rbf_map_loss(
         distances,
         label,
+        j=5.0,
     )
 
     _, gradients = lenet_backward(
